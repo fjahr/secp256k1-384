@@ -155,6 +155,45 @@ def ecdsa_sign(seckey, msg):
         return b48(r) + b48(min(s, N - s))
 
 
+def tagged_hash(tag, *parts):
+    t = hashlib.sha384(tag).digest()
+    return hashlib.sha384(t + t + b"".join(parts)).digest()
+
+
+def schnorr_challenge(rx, px, msg):
+    return int.from_bytes(tagged_hash(b"secp384k1/challenge", b48(rx), b48(px), msg), "big") % N
+
+
+def schnorr_sign(seckey, msg, aux):
+    """BIP-340 signing with SHA-384, 48-byte values and the secp384k1 tags.
+
+    Returns the signature and whether the public key and the nonce point had an odd y.
+    """
+    d = int.from_bytes(seckey, "big")
+    pub = MUL_G(d)
+    if pub[1] & 1:
+        d = N - d
+    mask = tagged_hash(b"secp384k1/aux", aux if aux is not None else bytes(NBYTES))
+    t = bytes(x ^ y for x, y in zip(b48(d), mask))
+    k = int.from_bytes(tagged_hash(b"secp384k1/nonce", t, b48(pub[0]), msg), "big") % N
+    assert k != 0
+    big_r = MUL_G(k)
+    if big_r[1] & 1:
+        k = N - k
+    e = schnorr_challenge(big_r[0], pub[0], msg)
+    return b48(big_r[0]) + b48((k + e * d) % N), pub[1] & 1, big_r[1] & 1
+
+
+def schnorr_verify(px, msg, sig):
+    pub = lift_x(px) if px < P else None
+    r, s = int.from_bytes(sig[:NBYTES], "big"), int.from_bytes(sig[NBYTES:], "big")
+    if pub is None or r >= P or s >= N:
+        return False
+    e = schnorr_challenge(r, px, msg)
+    big_r = pt_add(P, MUL_G(s), mul(N - e, pub))
+    return big_r is not None and big_r[1] % 2 == 0 and big_r[0] == r
+
+
 # Output helpers.
 
 def words(v):
@@ -491,6 +530,95 @@ def main():
     # X-only public keys.
     define("XONLY_CMP_PK1", byte_array(b48(x1)), "The x coordinates of CMP_PK1 and CMP_PK2.")
     define("XONLY_CMP_PK2", byte_array(b48(x2)))
+
+    # Schnorr signatures.
+    def padded(data):
+        return data + bytes(64 - len(data))
+
+    msgs = [rng.bits(384).to_bytes(48, "big"), rng.bits(384).to_bytes(48, "big"), b"", b"\x11",
+            rng.bits(136).to_bytes(17, "big"), rng.bits(512).to_bytes(64, "big"), bytes(48), b"\xff" * 48]
+    keys = [b48(rand_scalar()) for _ in msgs]
+    keys[2], keys[3] = b48(1), b48(N - 1)
+    auxs = [None, b48(rng.bits(384)), None, b48(rng.bits(384)), bytes(48), b48(rng.bits(384)), b"\xff" * 48, None]
+    valid = []
+    parities = set()
+    for seckey, msg, aux in zip(keys, msgs, auxs):
+        sig, p_odd, r_odd = schnorr_sign(seckey, msg, aux)
+        px = MUL_G(int.from_bytes(seckey, "big"))[0]
+        assert schnorr_verify(px, msg, sig)
+        parities.add((p_odd, r_odd))
+        valid.append((seckey, b48(px), aux, msg, sig))
+    assert len(parities) == 4
+    print()
+    print("/* Schnorr signatures for the scheme that src/modules/schnorrsig/main_k384_impl.h describes.")
+    print(" * Without auxiliary randomness the signature is the one for 48 zero bytes. */")
+    print("static const struct {")
+    print("    unsigned char seckey[48];")
+    print("    unsigned char pubkey[48];")
+    print("    int has_aux;")
+    print("    unsigned char aux[48];")
+    print("    size_t msglen;")
+    print("    unsigned char msg[64];")
+    print("    unsigned char sig[96];")
+    print("} secp256k1_tests_k384_schnorrsig_valid[] = {")
+    for seckey, px, aux, msg, sig in valid:
+        print("    {")
+        for field in (seckey, px):
+            print("        {\n" + "\n".join(byte_rows(field, "            ")) + "\n        },")
+        print("        %d," % (aux is not None))
+        print("        {\n" + "\n".join(byte_rows(aux or bytes(48), "            ")) + "\n        },")
+        print("        %d," % len(msg))
+        for field in (padded(msg), sig):
+            print("        {\n" + "\n".join(byte_rows(field, "            ")) + "\n        },")
+        print("    },")
+    print("};")
+
+    seckey, px, _, msg, sig = valid[0]
+    d = int.from_bytes(seckey, "big")
+    px_int = int.from_bytes(px, "big")
+    if MUL_G(d)[1] & 1:
+        d = N - d
+    r, s = int.from_bytes(sig[:48], "big"), int.from_bytes(sig[48:], "big")
+    e = schnorr_challenge(r, px_int, msg)
+    k = (s - e * d) % N
+    off_curve = rng.bits(383)
+    while lift_x(off_curve) is not None:
+        off_curve += 1
+    other = rand_point()[0]
+    invalid = [
+        ("the nonce point has an odd y", msg, sig[:48] + b48((e * d - k) % N)),
+        ("s is negated", msg, sig[:48] + b48(N - s)),
+        ("the message differs in one bit", bytes([msg[0] ^ 1]) + msg[1:], sig),
+        ("the message lacks its last byte", msg[:-1], sig),
+        ("r is p", msg, b48(P) + sig[48:]),
+        ("r is not the x of a point", msg, b48(off_curve) + sig[48:]),
+        ("s is n", msg, sig[:48] + b48(N)),
+        ("s*G - e*P is the point at infinity", msg, b48(other) + b48(schnorr_challenge(other, px_int, msg) * d % N)),
+        # The nonce point is -G, whose x is 1.
+        ("valid if r = p + 1 is reduced modulo p", msg, b48(P + 1) + b48((N - 1 + schnorr_challenge(P + 1, px_int, msg) * d) % N)),
+    ]
+    assert not any(schnorr_verify(px_int, m, sg) for _, m, sg in invalid)
+    print()
+    print("/* Invalid Schnorr signatures for the first public key above:")
+    for i, (label, _, _) in enumerate(invalid):
+        print(" *  %d: %s" % (i, label))
+    print(" */")
+    print("static const struct {")
+    print("    size_t msglen;")
+    print("    unsigned char msg[64];")
+    print("    unsigned char sig[96];")
+    print("} secp256k1_tests_k384_schnorrsig_invalid[] = {")
+    for _, m, sg in invalid:
+        print("    {")
+        print("        %d," % len(m))
+        for field in (padded(m), sg):
+            print("        {\n" + "\n".join(byte_rows(field, "            ")) + "\n        },")
+        print("    },")
+    print("};")
+    assert lift_x(1) is not None
+    print()
+    print("/* Byte strings that are not x-only public keys: an x that is not on the curve, p, and p + 1. */")
+    print("static const unsigned char secp256k1_tests_k384_xonly_invalid[3][48] = " + "\n".join(byte_table([b48(off_curve), b48(P), b48(P + 1)])) + ";")
 
     # Modular inversion.
     def divsteps(modulus, x):
