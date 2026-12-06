@@ -113,3 +113,7 @@ print("  x =")
 print(words(G[0]))
 print("  y =")
 print(words(G[1]))
+
+print()
+print("Offset K for ECMULT_CONST_BITS = 195, used in src/ecmult_const_impl.h:")
+print(words(Z(2^195 - 2^193 - 1) * (1 + LAMBDA)))

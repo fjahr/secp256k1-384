@@ -116,6 +116,9 @@ static const secp256k1_scalar secp256k1_ecmult_const_K = SECP256K1_SCALAR_CONST(
 #elif ECMULT_CONST_BITS == 132
 /* For GROUP_SIZE = 4,6 */
 static const secp256k1_scalar secp256k1_ecmult_const_K = SECP256K1_SCALAR_CONST(0x76b1d93dul, 0x0fae3c6bul, 0x3215874bul, 0x94e93813ul, 0x7937fe0dul, 0xb66bcaaful, 0xb3749ca5ul, 0xd7b6171bul);
+#elif ECMULT_CONST_BITS == 195
+/* For the 384-bit curve and GROUP_SIZE = 3,5. Here K is (2^195 - 2^193 - 1)*(1 + lambda). */
+static const secp256k1_scalar secp256k1_ecmult_const_K = SECP256K1_SCALAR_CONST12(0xa96cb1d4ul, 0x2d951c00ul, 0xcb62d7a9ul, 0x2115b290ul, 0xd577fc33ul, 0x68c4b18cul, 0x9bd1509cul, 0x78b5c046ul, 0x904ac234ul, 0x31cc5870ul, 0xf905f59dul, 0x48f30941ul);
 #else
 #  error "Unknown ECMULT_CONST_BITS"
 #endif
@@ -187,8 +190,13 @@ static void secp256k1_ecmult_const_gej(secp256k1_gej *r, const secp256k1_ge *a, 
      * that is not less than 129; this equals ECMULT_CONST_BITS.
      */
 
-    /* The offset to add to s1 and s2 to make them non-negative. Equal to 2^128. */
+    /* The offset to add to s1 and s2 to make them non-negative. Equal to 2^128,
+     * or to 2^192 for the 384-bit curve. */
+#if SECP256K1_CURVE_BITS == 384
+    static const secp256k1_scalar S_OFFSET = SECP256K1_SCALAR_CONST(0, 1, 0, 0, 0, 0, 0, 0);
+#else
     static const secp256k1_scalar S_OFFSET = SECP256K1_SCALAR_CONST(0, 0, 0, 1, 0, 0, 0, 0);
+#endif
     secp256k1_scalar s, v1, v2;
     secp256k1_ge pre_a[ECMULT_CONST_TABLE_SIZE];
     secp256k1_ge pre_a_lam[ECMULT_CONST_TABLE_SIZE];
