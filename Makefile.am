@@ -78,6 +78,7 @@ noinst_HEADERS += src/hash.h
 noinst_HEADERS += src/hash_impl.h
 noinst_HEADERS += src/hash_k384.h
 noinst_HEADERS += src/hash_k384_impl.h
+noinst_HEADERS += src/tests_hash_k384_impl.h
 noinst_HEADERS += src/field.h
 noinst_HEADERS += src/field_impl.h
 noinst_HEADERS += src/bench.h
