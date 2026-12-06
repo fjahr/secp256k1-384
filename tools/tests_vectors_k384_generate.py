@@ -488,6 +488,10 @@ def main():
            "(n + %d, %d) in DER." % (r, r))
     define("RECOVERY_SIGC", byte_array(b48(1) + b48(1)), "The signature (1, 1).")
 
+    # X-only public keys.
+    define("XONLY_CMP_PK1", byte_array(b48(x1)), "The x coordinates of CMP_PK1 and CMP_PK2.")
+    define("XONLY_CMP_PK2", byte_array(b48(x2)))
+
     # Modular inversion.
     def divsteps(modulus, x):
         """The number of divsteps, starting with delta = 1/2, after which g is zero."""
