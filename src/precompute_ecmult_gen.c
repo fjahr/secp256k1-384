@@ -18,14 +18,31 @@
 #include "ecmult_gen.h"
 #include "ecmult_gen_compute_table_impl.h"
 
+/* What differs between the curves: the name of the output file, the number of
+ * 32-bit words in a table entry, and the largest of the comb configurations. */
+#define W4 "%"PRIx32",%"PRIx32",%"PRIx32",%"PRIx32
+#if SECP256K1_CURVE_BITS == 384
+#define OUTFILE_NAME "precomputed_ecmult_gen_k384.c"
+#define ENTRY_FORMAT "S("W4","W4","W4","W4","W4","W4")"
+/* The parameters skip the letter u, which is the integer suffix in the expansion. */
+#define ENTRY_MACRO "#define S(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,v,w,y,z) SECP256K1_GE_STORAGE_CONST12(0x##a##u,0x##b##u,0x##c##u,0x##d##u,0x##e##u,0x##f##u,0x##g##u,0x##h##u,0x##i##u,0x##j##u,0x##k##u,0x##l##u,0x##m##u,0x##n##u,0x##o##u,0x##p##u,0x##q##u,0x##r##u,0x##s##u,0x##t##u,0x##v##u,0x##w##u,0x##y##u,0x##z##u)\n"
+#define CONFIG_LARGE_BLOCKS 64
+#else
+#define OUTFILE_NAME "precomputed_ecmult_gen.c"
+#define ENTRY_FORMAT "S("W4","W4","W4","W4")"
+#define ENTRY_MACRO "#define S(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p) SECP256K1_GE_STORAGE_CONST(0x##a##u,0x##b##u,0x##c##u,0x##d##u,0x##e##u,0x##f##u,0x##g##u,0x##h##u,0x##i##u,0x##j##u,0x##k##u,0x##l##u,0x##m##u,0x##n##u,0x##o##u,0x##p##u)\n"
+#define CONFIG_LARGE_BLOCKS 43
+#endif
+
+/* The large configuration has a spacing of 1, so it needs no doublings. */
 static const int CONFIGS[][2] = {
     {2, 5},
     {11, 6},
-    {43, 6}
+    {CONFIG_LARGE_BLOCKS, 6}
 };
 
 static void print_table(FILE* fp, int blocks, int teeth) {
-    int spacing = CEIL_DIV(256, blocks * teeth);
+    int spacing = CEIL_DIV(COMB_RANGE, blocks * teeth);
     size_t points = ((size_t)1) << (teeth - 1);
     int outer;
     size_t inner;
@@ -37,8 +54,7 @@ static void print_table(FILE* fp, int blocks, int teeth) {
     for (outer = 0; outer != blocks; outer++) {
         fprintf(fp,"{");
         for (inner = 0; inner != points; inner++) {
-            fprintf(fp, "S(%"PRIx32",%"PRIx32",%"PRIx32",%"PRIx32",%"PRIx32",%"PRIx32",%"PRIx32",%"PRIx32
-                        ",%"PRIx32",%"PRIx32",%"PRIx32",%"PRIx32",%"PRIx32",%"PRIx32",%"PRIx32",%"PRIx32")",
+            fprintf(fp, ENTRY_FORMAT,
                     SECP256K1_GE_STORAGE_CONST_GET(table[outer * points + inner]));
             if (inner != points - 1) {
                 fprintf(fp,",\n");
@@ -54,7 +70,7 @@ static void print_table(FILE* fp, int blocks, int teeth) {
 }
 
 int main(int argc, char **argv) {
-    const char outfile[] = "src/precomputed_ecmult_gen.c";
+    const char outfile[] = "src/" OUTFILE_NAME;
     FILE* fp;
     size_t config;
     int did_current_config = 0;
@@ -74,9 +90,9 @@ int main(int argc, char **argv) {
     fprintf(fp, "#include \"ecmult_gen.h\"\n");
     fprintf(fp, "#include \"precomputed_ecmult_gen.h\"\n");
     fprintf(fp, "#ifdef EXHAUSTIVE_TEST_ORDER\n");
-    fprintf(fp, "#    error Cannot compile precomputed_ecmult_gen.c in exhaustive test mode\n");
+    fprintf(fp, "#    error Cannot compile " OUTFILE_NAME " in exhaustive test mode\n");
     fprintf(fp, "#endif /* EXHAUSTIVE_TEST_ORDER */\n");
-    fprintf(fp, "#define S(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p) SECP256K1_GE_STORAGE_CONST(0x##a##u,0x##b##u,0x##c##u,0x##d##u,0x##e##u,0x##f##u,0x##g##u,0x##h##u,0x##i##u,0x##j##u,0x##k##u,0x##l##u,0x##m##u,0x##n##u,0x##o##u,0x##p##u)\n");
+    fprintf(fp, ENTRY_MACRO);
 
     fprintf(fp, "const secp256k1_ge_storage secp256k1_ecmult_gen_prec_table[COMB_BLOCKS][COMB_POINTS] = {\n");
     fprintf(fp, "#if 0\n");
@@ -90,7 +106,7 @@ int main(int argc, char **argv) {
         print_table(fp, COMB_BLOCKS, COMB_TEETH);
     }
     fprintf(fp, "#else\n");
-    fprintf(fp, "#    error Configuration mismatch, invalid COMB_* parameters. Try deleting precomputed_ecmult_gen.c before the build.\n");
+    fprintf(fp, "#    error Configuration mismatch, invalid COMB_* parameters. Try deleting " OUTFILE_NAME " before the build.\n");
     fprintf(fp, "#endif\n");
 
     fprintf(fp, "};\n");
