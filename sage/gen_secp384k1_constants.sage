@@ -117,3 +117,11 @@ print(words(G[1]))
 print()
 print("Offset K for ECMULT_CONST_BITS = 195, used in src/ecmult_const_impl.h:")
 print(words(Z(2^195 - 2^193 - 1) * (1 + LAMBDA)))
+
+print()
+print("Constants of the ECDSA verification, used in src/ecdsa_impl.h:")
+assert 2*N > P
+print("  n =")
+print(words(N))
+print("  p - n =")
+print(words(P - N))
