@@ -400,113 +400,170 @@ static int secp256k1_scalar_cond_negate(secp256k1_scalar *r, int flag) {
     VERIFY_CHECK(c2 == 0); \
 }
 
-static void secp256k1_scalar_reduce_512(secp256k1_scalar *r, const uint64_t *l) {
+static void secp256k1_scalar_reduce_768(secp256k1_scalar *r, const uint64_t *l) {
     secp256k1_uint128 c128;
     uint64_t c, c0, c1, c2;
-    uint64_t n0 = l[4], n1 = l[5], n2 = l[6], n3 = l[7];
-    uint64_t m0, m1, m2, m3, m4, m5;
-    uint32_t m6;
-    uint64_t p0, p1, p2, p3;
-    uint32_t p4;
+    uint64_t n0 = l[6], n1 = l[7], n2 = l[8], n3 = l[9], n4 = l[10], n5 = l[11];
+    uint64_t m0, m1, m2, m3, m4, m5, m6, m7, m8;
+    uint32_t m9;
+    uint64_t p0, p1, p2, p3, p4, p5;
+    uint32_t p6;
 
-    /* Reduce 512 bits into 385. */
-    /* m[0..6] = l[0..3] + n[0..3] * SECP256K1_N_C. */
+    /* Reduce 768 bits into 577. */
+    /* m[0..9] = l[0..5] + n[0..5] * SECP256K1_N_C. */
     c0 = l[0]; c1 = 0; c2 = 0;
     muladd_fast(n0, SECP256K1_N_C_0);
     extract_fast(m0);
-    sumadd_fast(l[1]);
+    sumadd(l[1]);
     muladd(n1, SECP256K1_N_C_0);
     muladd(n0, SECP256K1_N_C_1);
     extract(m1);
     sumadd(l[2]);
     muladd(n2, SECP256K1_N_C_0);
     muladd(n1, SECP256K1_N_C_1);
-    sumadd(n0);
+    muladd(n0, SECP256K1_N_C_2);
     extract(m2);
     sumadd(l[3]);
     muladd(n3, SECP256K1_N_C_0);
     muladd(n2, SECP256K1_N_C_1);
-    sumadd(n1);
+    muladd(n1, SECP256K1_N_C_2);
+    sumadd(n0);
     extract(m3);
+    sumadd(l[4]);
+    muladd(n4, SECP256K1_N_C_0);
     muladd(n3, SECP256K1_N_C_1);
-    sumadd(n2);
+    muladd(n2, SECP256K1_N_C_2);
+    sumadd(n1);
     extract(m4);
-    sumadd_fast(n3);
-    extract_fast(m5);
+    sumadd(l[5]);
+    muladd(n5, SECP256K1_N_C_0);
+    muladd(n4, SECP256K1_N_C_1);
+    muladd(n3, SECP256K1_N_C_2);
+    sumadd(n2);
+    extract(m5);
+    muladd(n5, SECP256K1_N_C_1);
+    muladd(n4, SECP256K1_N_C_2);
+    sumadd(n3);
+    extract(m6);
+    muladd(n5, SECP256K1_N_C_2);
+    sumadd(n4);
+    extract(m7);
+    sumadd(n5);
+    extract(m8);
     VERIFY_CHECK(c0 <= 1);
-    m6 = c0;
+    m9 = c0;
 
-    /* Reduce 385 bits into 258. */
-    /* p[0..4] = m[0..3] + m[4..6] * SECP256K1_N_C. */
+    /* Reduce 577 bits into 387. */
+    /* p[0..6] = m[0..5] + m[6..9] * SECP256K1_N_C. */
     c0 = m0; c1 = 0; c2 = 0;
-    muladd_fast(m4, SECP256K1_N_C_0);
+    muladd_fast(m6, SECP256K1_N_C_0);
     extract_fast(p0);
-    sumadd_fast(m1);
-    muladd(m5, SECP256K1_N_C_0);
-    muladd(m4, SECP256K1_N_C_1);
+    sumadd(m1);
+    muladd(m7, SECP256K1_N_C_0);
+    muladd(m6, SECP256K1_N_C_1);
     extract(p1);
     sumadd(m2);
-    muladd(m6, SECP256K1_N_C_0);
-    muladd(m5, SECP256K1_N_C_1);
-    sumadd(m4);
+    muladd(m8, SECP256K1_N_C_0);
+    muladd(m7, SECP256K1_N_C_1);
+    muladd(m6, SECP256K1_N_C_2);
     extract(p2);
-    sumadd_fast(m3);
-    muladd_fast(m6, SECP256K1_N_C_1);
-    sumadd_fast(m5);
-    extract_fast(p3);
-    p4 = c0 + m6;
-    VERIFY_CHECK(p4 <= 2);
+    sumadd(m3);
+    muladd(m9, SECP256K1_N_C_0);
+    muladd(m8, SECP256K1_N_C_1);
+    muladd(m7, SECP256K1_N_C_2);
+    sumadd(m6);
+    extract(p3);
+    sumadd(m4);
+    muladd(m9, SECP256K1_N_C_1);
+    muladd(m8, SECP256K1_N_C_2);
+    sumadd(m7);
+    extract(p4);
+    sumadd(m5);
+    muladd(m9, SECP256K1_N_C_2);
+    sumadd(m8);
+    extract(p5);
+    p6 = c0 + m9;
+    VERIFY_CHECK(p6 <= 4);
 
-    /* Reduce 258 bits into 256. */
-    /* r[0..3] = p[0..3] + p[4] * SECP256K1_N_C. */
+    /* Reduce 387 bits into 384. */
+    /* r[0..5] = p[0..5] + p[6] * SECP256K1_N_C. */
     secp256k1_u128_from_u64(&c128, p0);
-    secp256k1_u128_accum_mul(&c128, SECP256K1_N_C_0, p4);
+    secp256k1_u128_accum_mul(&c128, SECP256K1_N_C_0, p6);
     r->d[0] = secp256k1_u128_to_u64(&c128); secp256k1_u128_rshift(&c128, 64);
     secp256k1_u128_accum_u64(&c128, p1);
-    secp256k1_u128_accum_mul(&c128, SECP256K1_N_C_1, p4);
+    secp256k1_u128_accum_mul(&c128, SECP256K1_N_C_1, p6);
     r->d[1] = secp256k1_u128_to_u64(&c128); secp256k1_u128_rshift(&c128, 64);
     secp256k1_u128_accum_u64(&c128, p2);
-    secp256k1_u128_accum_u64(&c128, p4);
+    secp256k1_u128_accum_mul(&c128, SECP256K1_N_C_2, p6);
     r->d[2] = secp256k1_u128_to_u64(&c128); secp256k1_u128_rshift(&c128, 64);
     secp256k1_u128_accum_u64(&c128, p3);
-    r->d[3] = secp256k1_u128_to_u64(&c128);
+    secp256k1_u128_accum_u64(&c128, p6);
+    r->d[3] = secp256k1_u128_to_u64(&c128); secp256k1_u128_rshift(&c128, 64);
+    secp256k1_u128_accum_u64(&c128, p4);
+    r->d[4] = secp256k1_u128_to_u64(&c128); secp256k1_u128_rshift(&c128, 64);
+    secp256k1_u128_accum_u64(&c128, p5);
+    r->d[5] = secp256k1_u128_to_u64(&c128);
     c = secp256k1_u128_hi_u64(&c128);
 
     /* Final reduction of r. */
     secp256k1_scalar_reduce(r, c + secp256k1_scalar_check_overflow(r));
 }
 
-static void secp256k1_scalar_mul_512(uint64_t *l8, const secp256k1_scalar *a, const secp256k1_scalar *b) {
+static void secp256k1_scalar_mul_768(uint64_t *l12, const secp256k1_scalar *a, const secp256k1_scalar *b) {
     /* 160 bit accumulator. */
     uint64_t c0 = 0, c1 = 0;
     uint32_t c2 = 0;
 
-    /* l8[0..7] = a[0..3] * b[0..3]. */
+    /* l12[0..11] = a[0..5] * b[0..5]. */
     muladd_fast(a->d[0], b->d[0]);
-    extract_fast(l8[0]);
+    extract_fast(l12[0]);
     muladd(a->d[0], b->d[1]);
     muladd(a->d[1], b->d[0]);
-    extract(l8[1]);
+    extract(l12[1]);
     muladd(a->d[0], b->d[2]);
     muladd(a->d[1], b->d[1]);
     muladd(a->d[2], b->d[0]);
-    extract(l8[2]);
+    extract(l12[2]);
     muladd(a->d[0], b->d[3]);
     muladd(a->d[1], b->d[2]);
     muladd(a->d[2], b->d[1]);
     muladd(a->d[3], b->d[0]);
-    extract(l8[3]);
+    extract(l12[3]);
+    muladd(a->d[0], b->d[4]);
     muladd(a->d[1], b->d[3]);
     muladd(a->d[2], b->d[2]);
     muladd(a->d[3], b->d[1]);
-    extract(l8[4]);
+    muladd(a->d[4], b->d[0]);
+    extract(l12[4]);
+    muladd(a->d[0], b->d[5]);
+    muladd(a->d[1], b->d[4]);
     muladd(a->d[2], b->d[3]);
     muladd(a->d[3], b->d[2]);
-    extract(l8[5]);
-    muladd_fast(a->d[3], b->d[3]);
-    extract_fast(l8[6]);
+    muladd(a->d[4], b->d[1]);
+    muladd(a->d[5], b->d[0]);
+    extract(l12[5]);
+    muladd(a->d[1], b->d[5]);
+    muladd(a->d[2], b->d[4]);
+    muladd(a->d[3], b->d[3]);
+    muladd(a->d[4], b->d[2]);
+    muladd(a->d[5], b->d[1]);
+    extract(l12[6]);
+    muladd(a->d[2], b->d[5]);
+    muladd(a->d[3], b->d[4]);
+    muladd(a->d[4], b->d[3]);
+    muladd(a->d[5], b->d[2]);
+    extract(l12[7]);
+    muladd(a->d[3], b->d[5]);
+    muladd(a->d[4], b->d[4]);
+    muladd(a->d[5], b->d[3]);
+    extract(l12[8]);
+    muladd(a->d[4], b->d[5]);
+    muladd(a->d[5], b->d[4]);
+    extract(l12[9]);
+    muladd_fast(a->d[5], b->d[5]);
+    extract_fast(l12[10]);
     VERIFY_CHECK(c1 == 0);
-    l8[7] = c0;
+    l12[11] = c0;
 }
 
 #undef sumadd
@@ -517,12 +574,12 @@ static void secp256k1_scalar_mul_512(uint64_t *l8, const secp256k1_scalar *a, co
 #undef extract_fast
 
 static void secp256k1_scalar_mul(secp256k1_scalar *r, const secp256k1_scalar *a, const secp256k1_scalar *b) {
-    uint64_t l[8];
+    uint64_t l[12];
     SECP256K1_SCALAR_VERIFY(a);
     SECP256K1_SCALAR_VERIFY(b);
 
-    secp256k1_scalar_mul_512(l, a, b);
-    secp256k1_scalar_reduce_512(r, l);
+    secp256k1_scalar_mul_768(l, a, b);
+    secp256k1_scalar_reduce_768(r, l);
 
     SECP256K1_SCALAR_VERIFY(r);
 }
@@ -555,22 +612,24 @@ SECP256K1_INLINE static int secp256k1_scalar_eq(const secp256k1_scalar *a, const
 }
 
 SECP256K1_INLINE static void secp256k1_scalar_mul_shift_var(secp256k1_scalar *r, const secp256k1_scalar *a, const secp256k1_scalar *b, unsigned int shift) {
-    uint64_t l[8];
+    uint64_t l[12];
     unsigned int shiftlimbs;
     unsigned int shiftlow;
     unsigned int shifthigh;
     SECP256K1_SCALAR_VERIFY(a);
     SECP256K1_SCALAR_VERIFY(b);
-    VERIFY_CHECK(shift >= 256);
+    VERIFY_CHECK(shift >= 384);
 
-    secp256k1_scalar_mul_512(l, a, b);
+    secp256k1_scalar_mul_768(l, a, b);
     shiftlimbs = shift >> 6;
     shiftlow = shift & 0x3F;
     shifthigh = 64 - shiftlow;
-    r->d[0] = shift < 512 ? (l[0 + shiftlimbs] >> shiftlow | (shift < 448 && shiftlow ? (l[1 + shiftlimbs] << shifthigh) : 0)) : 0;
-    r->d[1] = shift < 448 ? (l[1 + shiftlimbs] >> shiftlow | (shift < 384 && shiftlow ? (l[2 + shiftlimbs] << shifthigh) : 0)) : 0;
-    r->d[2] = shift < 384 ? (l[2 + shiftlimbs] >> shiftlow | (shift < 320 && shiftlow ? (l[3 + shiftlimbs] << shifthigh) : 0)) : 0;
-    r->d[3] = shift < 320 ? (l[3 + shiftlimbs] >> shiftlow) : 0;
+    r->d[0] = shift < 768 ? (l[0 + shiftlimbs] >> shiftlow | (shift < 704 && shiftlow ? (l[1 + shiftlimbs] << shifthigh) : 0)) : 0;
+    r->d[1] = shift < 704 ? (l[1 + shiftlimbs] >> shiftlow | (shift < 640 && shiftlow ? (l[2 + shiftlimbs] << shifthigh) : 0)) : 0;
+    r->d[2] = shift < 640 ? (l[2 + shiftlimbs] >> shiftlow | (shift < 576 && shiftlow ? (l[3 + shiftlimbs] << shifthigh) : 0)) : 0;
+    r->d[3] = shift < 576 ? (l[3 + shiftlimbs] >> shiftlow | (shift < 512 && shiftlow ? (l[4 + shiftlimbs] << shifthigh) : 0)) : 0;
+    r->d[4] = shift < 512 ? (l[4 + shiftlimbs] >> shiftlow | (shift < 448 && shiftlow ? (l[5 + shiftlimbs] << shifthigh) : 0)) : 0;
+    r->d[5] = shift < 448 ? (l[5 + shiftlimbs] >> shiftlow) : 0;
     secp256k1_scalar_cadd_bit(r, 0, (l[(shift - 1) >> 6] >> ((shift - 1) & 0x3f)) & 1);
 
     SECP256K1_SCALAR_VERIFY(r);
