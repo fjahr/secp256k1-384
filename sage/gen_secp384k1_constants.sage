@@ -39,3 +39,28 @@ print("Group order, used in src/scalar_6x64_impl.h (64-bit limbs, least signific
 print("  n          = " + limbs64(N, 6))
 print("  2^384 - n  = " + limbs64(2^384 - N, 4))
 print("  n >> 1     = " + limbs64(N >> 1, 6))
+
+def signed62(v):
+    """v as seven signed 62-bit limbs, least significant first.
+
+    A run of limbs with all bits set below the top limb is written as zeros,
+    with the carry added to the top limb and 2^62 subtracted from the limb
+    below the run. This is the form the moduli have in the C code.
+    """
+    d = [(int(v) >> (62 * i)) & (2^62 - 1) for i in range(7)]
+    i = 5
+    while i > 0 and d[i] == 2^62 - 1:
+        i -= 1
+    if i < 5:
+        d[i] -= 2^62
+        for j in range(i + 1, 6):
+            d[j] = 0
+        d[6] += 1
+    assert sum(d[i] * 2^(62 * i) for i in range(7)) == v
+    return ", ".join(("-0x%X" % -x) if x < 0 else ("0x%X" % x) for x in d)
+
+print()
+print("Moduli for the modular inversion (signed 62-bit limbs, least significant first):")
+print("  p, in src/field_7x56_impl.h  = " + signed62(P))
+print("  n, in src/scalar_6x64_impl.h = " + signed62(N))
+print("  n^-1 mod 2^62                = 0x%X" % inverse_mod(N, 2^62))
