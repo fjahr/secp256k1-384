@@ -39,6 +39,7 @@ noinst_HEADERS += src/field_5x52_impl.h
 noinst_HEADERS += src/field_5x52_int128_impl.h
 noinst_HEADERS += src/field_7x56.h
 noinst_HEADERS += src/field_7x56_impl.h
+noinst_HEADERS += src/field_7x56_int128_impl.h
 noinst_HEADERS += src/modinv32.h
 noinst_HEADERS += src/modinv32_impl.h
 noinst_HEADERS += src/modinv64.h
