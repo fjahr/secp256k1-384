@@ -18,184 +18,204 @@
 static void secp256k1_fe_impl_verify(const secp256k1_fe *a) {
     const uint64_t *d = a->n;
     int m = a->normalized ? 1 : 2 * a->magnitude;
-   /* secp256k1 'p' value defined in "Standards for Efficient Cryptography" (SEC2) 2.7.1. */
-    VERIFY_CHECK(d[0] <= 0xFFFFFFFFFFFFFULL * m);
-    VERIFY_CHECK(d[1] <= 0xFFFFFFFFFFFFFULL * m);
-    VERIFY_CHECK(d[2] <= 0xFFFFFFFFFFFFFULL * m);
-    VERIFY_CHECK(d[3] <= 0xFFFFFFFFFFFFFULL * m);
-    VERIFY_CHECK(d[4] <= 0x0FFFFFFFFFFFFULL * m);
+   /* The field prime is 2^384 - 225114369. */
+    VERIFY_CHECK(d[0] <= 0xFFFFFFFFFFFFFFULL * m);
+    VERIFY_CHECK(d[1] <= 0xFFFFFFFFFFFFFFULL * m);
+    VERIFY_CHECK(d[2] <= 0xFFFFFFFFFFFFFFULL * m);
+    VERIFY_CHECK(d[3] <= 0xFFFFFFFFFFFFFFULL * m);
+    VERIFY_CHECK(d[4] <= 0xFFFFFFFFFFFFFFULL * m);
+    VERIFY_CHECK(d[5] <= 0xFFFFFFFFFFFFFFULL * m);
+    VERIFY_CHECK(d[6] <= 0x00FFFFFFFFFFFFULL * m);
     if (a->normalized) {
-        if ((d[4] == 0x0FFFFFFFFFFFFULL) && ((d[3] & d[2] & d[1]) == 0xFFFFFFFFFFFFFULL)) {
-            VERIFY_CHECK(d[0] < 0xFFFFEFFFFFC2FULL);
+        if ((d[6] == 0x00FFFFFFFFFFFFULL) && ((d[5] & d[4] & d[3] & d[2] & d[1]) == 0xFFFFFFFFFFFFFFULL)) {
+            VERIFY_CHECK(d[0] < 0xFFFFFFF29506FFULL);
         }
     }
 }
 #endif
 
 static void secp256k1_fe_impl_get_bounds(secp256k1_fe *r, int m) {
-    r->n[0] = 0xFFFFFFFFFFFFFULL * 2 * m;
-    r->n[1] = 0xFFFFFFFFFFFFFULL * 2 * m;
-    r->n[2] = 0xFFFFFFFFFFFFFULL * 2 * m;
-    r->n[3] = 0xFFFFFFFFFFFFFULL * 2 * m;
-    r->n[4] = 0x0FFFFFFFFFFFFULL * 2 * m;
+    r->n[0] = 0xFFFFFFFFFFFFFFULL * 2 * m;
+    r->n[1] = 0xFFFFFFFFFFFFFFULL * 2 * m;
+    r->n[2] = 0xFFFFFFFFFFFFFFULL * 2 * m;
+    r->n[3] = 0xFFFFFFFFFFFFFFULL * 2 * m;
+    r->n[4] = 0xFFFFFFFFFFFFFFULL * 2 * m;
+    r->n[5] = 0xFFFFFFFFFFFFFFULL * 2 * m;
+    r->n[6] = 0x00FFFFFFFFFFFFULL * 2 * m;
 }
 
 static void secp256k1_fe_impl_normalize(secp256k1_fe *r) {
-    uint64_t t0 = r->n[0], t1 = r->n[1], t2 = r->n[2], t3 = r->n[3], t4 = r->n[4];
+    uint64_t t0 = r->n[0], t1 = r->n[1], t2 = r->n[2], t3 = r->n[3], t4 = r->n[4], t5 = r->n[5], t6 = r->n[6];
 
-    /* Reduce t4 at the start so there will be at most a single carry from the first pass */
+    /* Reduce t6 at the start so there will be at most a single carry from the first pass */
     uint64_t m;
-    uint64_t x = t4 >> 48; t4 &= 0x0FFFFFFFFFFFFULL;
+    uint64_t x = t6 >> 48; t6 &= 0x00FFFFFFFFFFFFULL;
 
     /* The first pass ensures the magnitude is 1, ... */
-    t0 += x * 0x1000003D1ULL;
-    t1 += (t0 >> 52); t0 &= 0xFFFFFFFFFFFFFULL;
-    t2 += (t1 >> 52); t1 &= 0xFFFFFFFFFFFFFULL; m = t1;
-    t3 += (t2 >> 52); t2 &= 0xFFFFFFFFFFFFFULL; m &= t2;
-    t4 += (t3 >> 52); t3 &= 0xFFFFFFFFFFFFFULL; m &= t3;
+    t0 += x * 0xD6AF901ULL;
+    t1 += (t0 >> 56); t0 &= 0xFFFFFFFFFFFFFFULL;
+    t2 += (t1 >> 56); t1 &= 0xFFFFFFFFFFFFFFULL; m = t1;
+    t3 += (t2 >> 56); t2 &= 0xFFFFFFFFFFFFFFULL; m &= t2;
+    t4 += (t3 >> 56); t3 &= 0xFFFFFFFFFFFFFFULL; m &= t3;
+    t5 += (t4 >> 56); t4 &= 0xFFFFFFFFFFFFFFULL; m &= t4;
+    t6 += (t5 >> 56); t5 &= 0xFFFFFFFFFFFFFFULL; m &= t5;
 
-    /* ... except for a possible carry at bit 48 of t4 (i.e. bit 256 of the field element) */
-    VERIFY_CHECK(t4 >> 49 == 0);
+    /* ... except for a possible carry at bit 48 of t6 (i.e. bit 384 of the field element) */
+    VERIFY_CHECK(t6 >> 49 == 0);
 
     /* At most a single final reduction is needed; check if the value is >= the field characteristic */
-    x = (t4 >> 48) | ((t4 == 0x0FFFFFFFFFFFFULL) & (m == 0xFFFFFFFFFFFFFULL)
-        & (t0 >= 0xFFFFEFFFFFC2FULL));
+    x = (t6 >> 48) | ((t6 == 0x00FFFFFFFFFFFFULL) & (m == 0xFFFFFFFFFFFFFFULL)
+        & (t0 >= 0xFFFFFFF29506FFULL));
 
     /* Apply the final reduction (for constant-time behaviour, we do it always) */
-    t0 += x * 0x1000003D1ULL;
-    t1 += (t0 >> 52); t0 &= 0xFFFFFFFFFFFFFULL;
-    t2 += (t1 >> 52); t1 &= 0xFFFFFFFFFFFFFULL;
-    t3 += (t2 >> 52); t2 &= 0xFFFFFFFFFFFFFULL;
-    t4 += (t3 >> 52); t3 &= 0xFFFFFFFFFFFFFULL;
+    t0 += x * 0xD6AF901ULL;
+    t1 += (t0 >> 56); t0 &= 0xFFFFFFFFFFFFFFULL;
+    t2 += (t1 >> 56); t1 &= 0xFFFFFFFFFFFFFFULL;
+    t3 += (t2 >> 56); t2 &= 0xFFFFFFFFFFFFFFULL;
+    t4 += (t3 >> 56); t3 &= 0xFFFFFFFFFFFFFFULL;
+    t5 += (t4 >> 56); t4 &= 0xFFFFFFFFFFFFFFULL;
+    t6 += (t5 >> 56); t5 &= 0xFFFFFFFFFFFFFFULL;
 
-    /* If t4 didn't carry to bit 48 already, then it should have after any final reduction */
-    VERIFY_CHECK(t4 >> 48 == x);
+    /* If t6 didn't carry to bit 48 already, then it should have after any final reduction */
+    VERIFY_CHECK(t6 >> 48 == x);
 
-    /* Mask off the possible multiple of 2^256 from the final reduction */
-    t4 &= 0x0FFFFFFFFFFFFULL;
+    /* Mask off the possible multiple of 2^384 from the final reduction */
+    t6 &= 0x00FFFFFFFFFFFFULL;
 
-    r->n[0] = t0; r->n[1] = t1; r->n[2] = t2; r->n[3] = t3; r->n[4] = t4;
+    r->n[0] = t0; r->n[1] = t1; r->n[2] = t2; r->n[3] = t3; r->n[4] = t4; r->n[5] = t5; r->n[6] = t6;
 }
 
 static void secp256k1_fe_impl_normalize_weak(secp256k1_fe *r) {
-    uint64_t t0 = r->n[0], t1 = r->n[1], t2 = r->n[2], t3 = r->n[3], t4 = r->n[4];
+    uint64_t t0 = r->n[0], t1 = r->n[1], t2 = r->n[2], t3 = r->n[3], t4 = r->n[4], t5 = r->n[5], t6 = r->n[6];
 
-    /* Reduce t4 at the start so there will be at most a single carry from the first pass */
-    uint64_t x = t4 >> 48; t4 &= 0x0FFFFFFFFFFFFULL;
+    /* Reduce t6 at the start so there will be at most a single carry from the first pass */
+    uint64_t x = t6 >> 48; t6 &= 0x00FFFFFFFFFFFFULL;
 
     /* The first pass ensures the magnitude is 1, ... */
-    t0 += x * 0x1000003D1ULL;
-    t1 += (t0 >> 52); t0 &= 0xFFFFFFFFFFFFFULL;
-    t2 += (t1 >> 52); t1 &= 0xFFFFFFFFFFFFFULL;
-    t3 += (t2 >> 52); t2 &= 0xFFFFFFFFFFFFFULL;
-    t4 += (t3 >> 52); t3 &= 0xFFFFFFFFFFFFFULL;
+    t0 += x * 0xD6AF901ULL;
+    t1 += (t0 >> 56); t0 &= 0xFFFFFFFFFFFFFFULL;
+    t2 += (t1 >> 56); t1 &= 0xFFFFFFFFFFFFFFULL;
+    t3 += (t2 >> 56); t2 &= 0xFFFFFFFFFFFFFFULL;
+    t4 += (t3 >> 56); t3 &= 0xFFFFFFFFFFFFFFULL;
+    t5 += (t4 >> 56); t4 &= 0xFFFFFFFFFFFFFFULL;
+    t6 += (t5 >> 56); t5 &= 0xFFFFFFFFFFFFFFULL;
 
-    /* ... except for a possible carry at bit 48 of t4 (i.e. bit 256 of the field element) */
-    VERIFY_CHECK(t4 >> 49 == 0);
+    /* ... except for a possible carry at bit 48 of t6 (i.e. bit 384 of the field element) */
+    VERIFY_CHECK(t6 >> 49 == 0);
 
-    r->n[0] = t0; r->n[1] = t1; r->n[2] = t2; r->n[3] = t3; r->n[4] = t4;
+    r->n[0] = t0; r->n[1] = t1; r->n[2] = t2; r->n[3] = t3; r->n[4] = t4; r->n[5] = t5; r->n[6] = t6;
 }
 
 static void secp256k1_fe_impl_normalize_var(secp256k1_fe *r) {
-    uint64_t t0 = r->n[0], t1 = r->n[1], t2 = r->n[2], t3 = r->n[3], t4 = r->n[4];
+    uint64_t t0 = r->n[0], t1 = r->n[1], t2 = r->n[2], t3 = r->n[3], t4 = r->n[4], t5 = r->n[5], t6 = r->n[6];
 
-    /* Reduce t4 at the start so there will be at most a single carry from the first pass */
+    /* Reduce t6 at the start so there will be at most a single carry from the first pass */
     uint64_t m;
-    uint64_t x = t4 >> 48; t4 &= 0x0FFFFFFFFFFFFULL;
+    uint64_t x = t6 >> 48; t6 &= 0x00FFFFFFFFFFFFULL;
 
     /* The first pass ensures the magnitude is 1, ... */
-    t0 += x * 0x1000003D1ULL;
-    t1 += (t0 >> 52); t0 &= 0xFFFFFFFFFFFFFULL;
-    t2 += (t1 >> 52); t1 &= 0xFFFFFFFFFFFFFULL; m = t1;
-    t3 += (t2 >> 52); t2 &= 0xFFFFFFFFFFFFFULL; m &= t2;
-    t4 += (t3 >> 52); t3 &= 0xFFFFFFFFFFFFFULL; m &= t3;
+    t0 += x * 0xD6AF901ULL;
+    t1 += (t0 >> 56); t0 &= 0xFFFFFFFFFFFFFFULL;
+    t2 += (t1 >> 56); t1 &= 0xFFFFFFFFFFFFFFULL; m = t1;
+    t3 += (t2 >> 56); t2 &= 0xFFFFFFFFFFFFFFULL; m &= t2;
+    t4 += (t3 >> 56); t3 &= 0xFFFFFFFFFFFFFFULL; m &= t3;
+    t5 += (t4 >> 56); t4 &= 0xFFFFFFFFFFFFFFULL; m &= t4;
+    t6 += (t5 >> 56); t5 &= 0xFFFFFFFFFFFFFFULL; m &= t5;
 
-    /* ... except for a possible carry at bit 48 of t4 (i.e. bit 256 of the field element) */
-    VERIFY_CHECK(t4 >> 49 == 0);
+    /* ... except for a possible carry at bit 48 of t6 (i.e. bit 384 of the field element) */
+    VERIFY_CHECK(t6 >> 49 == 0);
 
     /* At most a single final reduction is needed; check if the value is >= the field characteristic */
-    x = (t4 >> 48) | ((t4 == 0x0FFFFFFFFFFFFULL) & (m == 0xFFFFFFFFFFFFFULL)
-        & (t0 >= 0xFFFFEFFFFFC2FULL));
+    x = (t6 >> 48) | ((t6 == 0x00FFFFFFFFFFFFULL) & (m == 0xFFFFFFFFFFFFFFULL)
+        & (t0 >= 0xFFFFFFF29506FFULL));
 
     if (x) {
-        t0 += 0x1000003D1ULL;
-        t1 += (t0 >> 52); t0 &= 0xFFFFFFFFFFFFFULL;
-        t2 += (t1 >> 52); t1 &= 0xFFFFFFFFFFFFFULL;
-        t3 += (t2 >> 52); t2 &= 0xFFFFFFFFFFFFFULL;
-        t4 += (t3 >> 52); t3 &= 0xFFFFFFFFFFFFFULL;
+        t0 += 0xD6AF901ULL;
+        t1 += (t0 >> 56); t0 &= 0xFFFFFFFFFFFFFFULL;
+        t2 += (t1 >> 56); t1 &= 0xFFFFFFFFFFFFFFULL;
+        t3 += (t2 >> 56); t2 &= 0xFFFFFFFFFFFFFFULL;
+        t4 += (t3 >> 56); t3 &= 0xFFFFFFFFFFFFFFULL;
+        t5 += (t4 >> 56); t4 &= 0xFFFFFFFFFFFFFFULL;
+        t6 += (t5 >> 56); t5 &= 0xFFFFFFFFFFFFFFULL;
 
-        /* If t4 didn't carry to bit 48 already, then it should have after any final reduction */
-        VERIFY_CHECK(t4 >> 48 == x);
+        /* If t6 didn't carry to bit 48 already, then it should have after any final reduction */
+        VERIFY_CHECK(t6 >> 48 == x);
 
-        /* Mask off the possible multiple of 2^256 from the final reduction */
-        t4 &= 0x0FFFFFFFFFFFFULL;
+        /* Mask off the possible multiple of 2^384 from the final reduction */
+        t6 &= 0x00FFFFFFFFFFFFULL;
     }
 
-    r->n[0] = t0; r->n[1] = t1; r->n[2] = t2; r->n[3] = t3; r->n[4] = t4;
+    r->n[0] = t0; r->n[1] = t1; r->n[2] = t2; r->n[3] = t3; r->n[4] = t4; r->n[5] = t5; r->n[6] = t6;
 }
 
 static int secp256k1_fe_impl_normalizes_to_zero(const secp256k1_fe *r) {
-    uint64_t t0 = r->n[0], t1 = r->n[1], t2 = r->n[2], t3 = r->n[3], t4 = r->n[4];
+    uint64_t t0 = r->n[0], t1 = r->n[1], t2 = r->n[2], t3 = r->n[3], t4 = r->n[4], t5 = r->n[5], t6 = r->n[6];
 
     /* z0 tracks a possible raw value of 0, z1 tracks a possible raw value of P */
     uint64_t z0, z1;
 
-    /* Reduce t4 at the start so there will be at most a single carry from the first pass */
-    uint64_t x = t4 >> 48; t4 &= 0x0FFFFFFFFFFFFULL;
+    /* Reduce t6 at the start so there will be at most a single carry from the first pass */
+    uint64_t x = t6 >> 48; t6 &= 0x00FFFFFFFFFFFFULL;
 
     /* The first pass ensures the magnitude is 1, ... */
-    t0 += x * 0x1000003D1ULL;
-    t1 += (t0 >> 52); t0 &= 0xFFFFFFFFFFFFFULL; z0  = t0; z1  = t0 ^ 0x1000003D0ULL;
-    t2 += (t1 >> 52); t1 &= 0xFFFFFFFFFFFFFULL; z0 |= t1; z1 &= t1;
-    t3 += (t2 >> 52); t2 &= 0xFFFFFFFFFFFFFULL; z0 |= t2; z1 &= t2;
-    t4 += (t3 >> 52); t3 &= 0xFFFFFFFFFFFFFULL; z0 |= t3; z1 &= t3;
-                                                z0 |= t4; z1 &= t4 ^ 0xF000000000000ULL;
+    t0 += x * 0xD6AF901ULL;
+    t1 += (t0 >> 56); t0 &= 0xFFFFFFFFFFFFFFULL; z0  = t0; z1  = t0 ^ 0xD6AF900ULL;
+    t2 += (t1 >> 56); t1 &= 0xFFFFFFFFFFFFFFULL; z0 |= t1; z1 &= t1;
+    t3 += (t2 >> 56); t2 &= 0xFFFFFFFFFFFFFFULL; z0 |= t2; z1 &= t2;
+    t4 += (t3 >> 56); t3 &= 0xFFFFFFFFFFFFFFULL; z0 |= t3; z1 &= t3;
+    t5 += (t4 >> 56); t4 &= 0xFFFFFFFFFFFFFFULL; z0 |= t4; z1 &= t4;
+    t6 += (t5 >> 56); t5 &= 0xFFFFFFFFFFFFFFULL; z0 |= t5; z1 &= t5;
+                                                 z0 |= t6; z1 &= t6 ^ 0xFF000000000000ULL;
 
-    /* ... except for a possible carry at bit 48 of t4 (i.e. bit 256 of the field element) */
-    VERIFY_CHECK(t4 >> 49 == 0);
+    /* ... except for a possible carry at bit 48 of t6 (i.e. bit 384 of the field element) */
+    VERIFY_CHECK(t6 >> 49 == 0);
 
-    return (z0 == 0) | (z1 == 0xFFFFFFFFFFFFFULL);
+    return (z0 == 0) | (z1 == 0xFFFFFFFFFFFFFFULL);
 }
 
 static int secp256k1_fe_impl_normalizes_to_zero_var(const secp256k1_fe *r) {
-    uint64_t t0, t1, t2, t3, t4;
+    uint64_t t0, t1, t2, t3, t4, t5, t6;
     uint64_t z0, z1;
     uint64_t x;
 
     t0 = r->n[0];
-    t4 = r->n[4];
+    t6 = r->n[6];
 
-    /* Reduce t4 at the start so there will be at most a single carry from the first pass */
-    x = t4 >> 48;
+    /* Reduce t6 at the start so there will be at most a single carry from the first pass */
+    x = t6 >> 48;
 
     /* The first pass ensures the magnitude is 1, ... */
-    t0 += x * 0x1000003D1ULL;
+    t0 += x * 0xD6AF901ULL;
 
     /* z0 tracks a possible raw value of 0, z1 tracks a possible raw value of P */
-    z0 = t0 & 0xFFFFFFFFFFFFFULL;
-    z1 = z0 ^ 0x1000003D0ULL;
+    z0 = t0 & 0xFFFFFFFFFFFFFFULL;
+    z1 = z0 ^ 0xD6AF900ULL;
 
     /* Fast return path should catch the majority of cases */
-    if ((z0 != 0ULL) & (z1 != 0xFFFFFFFFFFFFFULL)) {
+    if ((z0 != 0ULL) & (z1 != 0xFFFFFFFFFFFFFFULL)) {
         return 0;
     }
 
     t1 = r->n[1];
     t2 = r->n[2];
     t3 = r->n[3];
+    t4 = r->n[4];
+    t5 = r->n[5];
 
-    t4 &= 0x0FFFFFFFFFFFFULL;
+    t6 &= 0x00FFFFFFFFFFFFULL;
 
-    t1 += (t0 >> 52);
-    t2 += (t1 >> 52); t1 &= 0xFFFFFFFFFFFFFULL; z0 |= t1; z1 &= t1;
-    t3 += (t2 >> 52); t2 &= 0xFFFFFFFFFFFFFULL; z0 |= t2; z1 &= t2;
-    t4 += (t3 >> 52); t3 &= 0xFFFFFFFFFFFFFULL; z0 |= t3; z1 &= t3;
-                                                z0 |= t4; z1 &= t4 ^ 0xF000000000000ULL;
+    t1 += (t0 >> 56);
+    t2 += (t1 >> 56); t1 &= 0xFFFFFFFFFFFFFFULL; z0 |= t1; z1 &= t1;
+    t3 += (t2 >> 56); t2 &= 0xFFFFFFFFFFFFFFULL; z0 |= t2; z1 &= t2;
+    t4 += (t3 >> 56); t3 &= 0xFFFFFFFFFFFFFFULL; z0 |= t3; z1 &= t3;
+    t5 += (t4 >> 56); t4 &= 0xFFFFFFFFFFFFFFULL; z0 |= t4; z1 &= t4;
+    t6 += (t5 >> 56); t5 &= 0xFFFFFFFFFFFFFFULL; z0 |= t5; z1 &= t5;
+                                                 z0 |= t6; z1 &= t6 ^ 0xFF000000000000ULL;
 
-    /* ... except for a possible carry at bit 48 of t4 (i.e. bit 256 of the field element) */
-    VERIFY_CHECK(t4 >> 49 == 0);
+    /* ... except for a possible carry at bit 48 of t6 (i.e. bit 384 of the field element) */
+    VERIFY_CHECK(t6 >> 49 == 0);
 
-    return (z0 == 0) | (z1 == 0xFFFFFFFFFFFFFULL);
+    return (z0 == 0) | (z1 == 0xFFFFFFFFFFFFFFULL);
 }
 
 SECP256K1_INLINE static void secp256k1_fe_impl_set_int_unchecked(secp256k1_fe *r, int a) {
