@@ -100,6 +100,21 @@ static void run_ecdsa_k384_known_answers(void) {
     }
 }
 
+#ifdef ENABLE_MODULE_ECDH
+/* Checks ECDH with the default hash function against known answers. */
+static void test_ecdh_k384_known_answers(void) {
+    size_t i;
+    for (i = 0; i < ARRAY_SIZE(secp256k1_tests_k384_ecdh_kat); i++) {
+        secp256k1_pubkey pubkey;
+        unsigned char secret[32];
+
+        CHECK(secp256k1_ec_pubkey_parse(CTX, &pubkey, secp256k1_tests_k384_ecdh_kat[i].pubkey, sizeof(secp256k1_tests_k384_ecdh_kat[i].pubkey)) == 1);
+        CHECK(secp256k1_ecdh(CTX, secret, &pubkey, secp256k1_tests_k384_ecdh_kat[i].seckey, NULL, NULL) == 1);
+        CHECK(memcmp(secret, secp256k1_tests_k384_ecdh_kat[i].secret, sizeof(secret)) == 0);
+    }
+}
+#endif
+
 /* Checks inversions that need more divsteps than all rounds but the last one
  * of the inversion in constant time provide. */
 static void run_inverse_k384_known_answers(void) {
