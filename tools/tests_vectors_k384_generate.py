@@ -434,6 +434,24 @@ def main():
         print("    },")
     print("};")
 
+    # ECDH known answers.
+    print()
+    print("/* ECDH with the default hash function, which is SHA-256 of the compressed point. */")
+    print("static const struct {")
+    print("    unsigned char seckey[48];")
+    print("    unsigned char pubkey[97];")
+    print("    unsigned char secret[32];")
+    print("} secp256k1_tests_k384_ecdh_kat[] = {")
+    for _ in range(4):
+        d, pub = rand_scalar(), rand_point()
+        print("    {")
+        for field in (b48(d), uncompressed(pub), hashlib.sha256(compressed(mul(d, pub))).digest()):
+            print("        {")
+            print("\n".join(byte_rows(field, "            ")))
+            print("        },")
+        print("    },")
+    print("};")
+
     # Modular inversion.
     def divsteps(modulus, x):
         """The number of divsteps, starting with delta = 1/2, after which g is zero."""
