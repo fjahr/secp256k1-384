@@ -834,6 +834,22 @@ int secp256k1_tagged_sha256(const secp256k1_context* ctx, unsigned char *hash32,
     return 1;
 }
 
+#if SECP256K1_CURVE_BITS == 384
+int secp256k1_tagged_sha384(const secp256k1_context* ctx, unsigned char *hash48, const unsigned char *tag, size_t taglen, const unsigned char *msg, size_t msglen) {
+    secp256k1_sha384 sha;
+    VERIFY_CHECK(ctx != NULL);
+    ARG_CHECK(hash48 != NULL);
+    ARG_CHECK(tag != NULL);
+    ARG_CHECK(msg != NULL);
+
+    secp256k1_sha384_initialize_tagged(&ctx->hash_ctx, &sha, tag, taglen);
+    secp256k1_sha384_write(&ctx->hash_ctx, &sha, msg, msglen);
+    secp256k1_sha384_finalize(&ctx->hash_ctx, &sha, hash48);
+    secp256k1_sha384_clear(&sha);
+    return 1;
+}
+#endif
+
 #ifdef ENABLE_MODULE_ECDH
 # include "modules/ecdh/main_impl.h"
 #endif

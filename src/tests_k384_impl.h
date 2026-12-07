@@ -184,4 +184,23 @@ static void run_modinv_k384_tests(void) {
     }
 }
 
+/* Checks secp256k1_tagged_sha384 against a known answer. */
+static void run_tagged_sha384_api_tests(void) {
+    /* SHA384(SHA384("tag") || SHA384("tag") || "msg") */
+    static const unsigned char expected[48] = {
+        0x3f, 0x0f, 0xa4, 0x0c, 0x70, 0x08, 0x39, 0x7b, 0xf7, 0xae, 0x95, 0xe4, 0xbd, 0x74, 0x6e, 0xed,
+        0xab, 0x42, 0x25, 0x71, 0x0d, 0x5d, 0xc2, 0x65, 0x3d, 0x96, 0xb3, 0xb2, 0x61, 0x13, 0x9f, 0x1a,
+        0x05, 0xc4, 0xe8, 0xc2, 0x04, 0x4e, 0x84, 0x79, 0x2b, 0xfe, 0x96, 0x81, 0x6d, 0x97, 0x98, 0xe0
+    };
+    static const unsigned char tag[3] = {'t', 'a', 'g'};
+    static const unsigned char msg[3] = {'m', 's', 'g'};
+    unsigned char hash48[48];
+
+    CHECK(secp256k1_tagged_sha384(CTX, hash48, tag, sizeof(tag), msg, sizeof(msg)) == 1);
+    CHECK(memcmp(hash48, expected, sizeof(hash48)) == 0);
+    CHECK_ILLEGAL(CTX, secp256k1_tagged_sha384(CTX, NULL, tag, sizeof(tag), msg, sizeof(msg)));
+    CHECK_ILLEGAL(CTX, secp256k1_tagged_sha384(CTX, hash48, NULL, 0, msg, sizeof(msg)));
+    CHECK_ILLEGAL(CTX, secp256k1_tagged_sha384(CTX, hash48, tag, sizeof(tag), NULL, 0));
+}
+
 #endif /* SECP256K1_TESTS_K384_IMPL_H */
