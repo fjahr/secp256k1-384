@@ -100,4 +100,73 @@ static void run_ecdsa_k384_known_answers(void) {
     }
 }
 
+/* Checks inversions that need more divsteps than all rounds but the last one
+ * of the inversion in constant time provide. */
+static void run_inverse_k384_known_answers(void) {
+    static const secp256k1_fe fe_case[2] = SECP256K1_TESTS_K384_INVERSE_FE_CASE;
+    static const secp256k1_scalar scalar_case[2] = SECP256K1_TESTS_K384_INVERSE_SCALAR_CASE;
+    secp256k1_fe fe;
+    secp256k1_scalar scalar;
+    int i;
+
+    for (i = 0; i < 2; i++) {
+        secp256k1_fe_inv(&fe, &fe_case[i]);
+        CHECK(fe_equal(&fe, &fe_case[1 - i]));
+        secp256k1_fe_inv_var(&fe, &fe_case[i]);
+        CHECK(fe_equal(&fe, &fe_case[1 - i]));
+        secp256k1_scalar_inverse(&scalar, &scalar_case[i]);
+        CHECK(secp256k1_scalar_eq(&scalar, &scalar_case[1 - i]));
+        secp256k1_scalar_inverse_var(&scalar, &scalar_case[i]);
+        CHECK(secp256k1_scalar_eq(&scalar, &scalar_case[1 - i]));
+    }
+}
+
+/* Converts a number of 48 big-endian bytes to signed62 notation. */
+static void bytes48_to_signed62(secp256k1_modinv64_signed62 *out, const unsigned char *in) {
+    int i;
+    memset(out->v, 0, sizeof(out->v));
+    for (i = 0; i < 384; i++) {
+        out->v[i / 62] |= (int64_t)((in[47 - i / 8] >> (i % 8)) & 1) << (i % 62);
+    }
+}
+
+/* Checks the modular inversion with moduli of up to 384 bits. run_modinv_tests
+ * stops at 256 bits, where the two highest limbs of a modulus are zero. */
+static void run_modinv_k384_tests(void) {
+    static const int64_t M62 = (int64_t)(UINT64_MAX >> 2);
+    size_t i;
+
+    for (i = 0; i < ARRAY_SIZE(secp256k1_tests_k384_modinv); i++) {
+        secp256k1_modinv64_signed62 x, inverse, out;
+        secp256k1_modinv64_modinfo m;
+        int round, var, j;
+
+        bytes48_to_signed62(&x, secp256k1_tests_k384_modinv[i].x);
+        bytes48_to_signed62(&inverse, secp256k1_tests_k384_modinv[i].inverse);
+        bytes48_to_signed62(&m.modulus, secp256k1_tests_k384_modinv[i].modulus);
+        m.modulus_inv62 = modinv2p64(m.modulus.v[0]) & M62;
+
+        for (round = 0; round < 4; round++) {
+            for (var = 0; var < 2; var++) {
+                out = x;
+                (var ? secp256k1_modinv64_var : secp256k1_modinv64)(&out, &m);
+                for (j = 0; j < 7; j++) CHECK(out.v[j] == inverse.v[j]);
+                (var ? secp256k1_modinv64_var : secp256k1_modinv64)(&out, &m);
+                for (j = 0; j < 7; j++) CHECK(out.v[j] == x.v[j]);
+            }
+            /* Change the sign of limbs of the modulus without changing its value. */
+            for (j = 0; j < 12; j++) {
+                int pos = testrand_int(6);
+                if (m.modulus.v[pos] > 0 && m.modulus.v[pos + 1] <= M62) {
+                    m.modulus.v[pos] -= (M62 + 1);
+                    m.modulus.v[pos + 1] += 1;
+                } else if (m.modulus.v[pos] < 0 && m.modulus.v[pos + 1] >= -M62) {
+                    m.modulus.v[pos] += (M62 + 1);
+                    m.modulus.v[pos + 1] -= 1;
+                }
+            }
+        }
+    }
+}
+
 #endif /* SECP256K1_TESTS_K384_IMPL_H */
