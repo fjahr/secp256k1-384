@@ -433,6 +433,60 @@ def main():
             print("        },")
         print("    },")
     print("};")
+
+    # Modular inversion.
+    def divsteps(modulus, x):
+        """The number of divsteps, starting with delta = 1/2, after which g is zero."""
+        delta2, f, g, steps = 1, modulus, x, 0
+        while g:
+            if delta2 > 0 and g & 1:
+                delta2, f, g = 2 - delta2, g, (g - f) >> 1
+            else:
+                delta2, g = 2 + delta2, (g + (g & 1) * f) >> 1
+            steps += 1
+        return steps
+
+    # The inversion in constant time runs 15 rounds of 59 divsteps. These inputs come from a search
+    # for many divsteps and are not done after 14 rounds. Random inputs need about 775.
+    hard_fe = 0xfb272713bd3ebb026e3bad3f390b5b79c7274c968a214ec026261c9ee39f1e08d9de7dd198737bcb0fbdc5a28a14a43c
+    hard_scalar = 0x846d5f7dc08d86ff586436d3094bae95024a408704e2ed47712e781090201263c8ab22679f4ccc26c0d03ca41b5b4d84
+    assert divsteps(P, hard_fe) > 14 * 59 and divsteps(N, hard_scalar) > 14 * 59
+
+    def pair(first, second):
+        return ["{"] + first[:-1] + [first[-1] + ","] + second + ["}"]
+
+    define("INVERSE_FE_CASE", pair(fe(hard_fe), fe(pow(hard_fe, -1, P))),
+           "A field element whose inversion needs 835 divsteps, and its inverse.")
+    define("INVERSE_SCALAR_CASE", pair(scalar(hard_scalar), scalar(pow(hard_scalar, -1, N))),
+           "A scalar whose inversion needs 834 divsteps, and its inverse.")
+
+    print()
+    print("/* Modular inversion: a number, an odd modulus of up to 384 bits and the inverse. The sizes of")
+    print(" * the moduli lie around the limbs of 62 bits. */")
+    print("static const struct {")
+    print("    unsigned char x[48];")
+    print("    unsigned char modulus[48];")
+    print("    unsigned char inverse[48];")
+    print("} secp256k1_tests_k384_modinv[] = {")
+    # A stream of its own keeps these vectors independent of the sections above.
+    modinv_rng = Rng("secp256k1/tests/384/modinv")
+    for i in range(18):
+        bits = (384, 383, 373, 372, 311, 257)[i % 6]
+        while True:
+            modulus = (1 << (bits - 1)) | modinv_rng.below(1 << (bits - 1)) | 1
+            x = modinv_rng.below(modulus)
+            try:
+                inverse = pow(x, -1, modulus)
+            except ValueError:
+                continue
+            break
+        print("    {")
+        for field in (b48(x), b48(modulus), b48(inverse)):
+            print("        {")
+            print("\n".join(byte_rows(field, "            ")))
+            print("        },")
+        print("    },")
+    print("};")
     print()
     print("#endif /* SECP256K1_TESTS_VECTORS_K384_H */")
 
