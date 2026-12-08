@@ -8318,10 +8318,18 @@ static void int_cmov_test(void) {
 static void fe_cmov_test(void) {
     static const secp256k1_fe zero = SECP256K1_FE_CONST(0, 0, 0, 0, 0, 0, 0, 0);
     static const secp256k1_fe one = SECP256K1_FE_CONST(0, 0, 0, 0, 0, 0, 0, 1);
+#if SECP256K1_CURVE_BITS == 384
+    static const secp256k1_fe max = SECP256K1_FE_CONST12(
+        0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL,
+        0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL,
+        0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL
+    );
+#else
     static const secp256k1_fe max = SECP256K1_FE_CONST(
         0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL,
         0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL
     );
+#endif
     secp256k1_fe r = max;
     secp256k1_fe a = zero;
 
@@ -8348,10 +8356,18 @@ static void fe_cmov_test(void) {
 static void fe_storage_cmov_test(void) {
     static const secp256k1_fe_storage zero = SECP256K1_FE_STORAGE_CONST(0, 0, 0, 0, 0, 0, 0, 0);
     static const secp256k1_fe_storage one = SECP256K1_FE_STORAGE_CONST(0, 0, 0, 0, 0, 0, 0, 1);
+#if SECP256K1_CURVE_BITS == 384
+    static const secp256k1_fe_storage max = SECP256K1_FE_STORAGE_CONST12(
+        0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL,
+        0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL,
+        0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL
+    );
+#else
     static const secp256k1_fe_storage max = SECP256K1_FE_STORAGE_CONST(
         0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL,
         0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL
     );
+#endif
     secp256k1_fe_storage r = max;
     secp256k1_fe_storage a = zero;
 
@@ -8376,10 +8392,18 @@ static void fe_storage_cmov_test(void) {
 }
 
 static void scalar_cmov_test(void) {
+#if SECP256K1_CURVE_BITS == 384
+    static const secp256k1_scalar max = SECP256K1_SCALAR_CONST12(
+        0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL,
+        0xFFFFFFFFUL, 0xFFFFFFFEUL, 0x267AD6B9UL, 0x071C1733UL,
+        0x0362EA37UL, 0x4CBD1D51UL, 0x36432C91UL, 0x592E0C70UL
+    );
+#else
     static const secp256k1_scalar max = SECP256K1_SCALAR_CONST(
         0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFEUL,
         0xBAAEDCE6UL, 0xAF48A03BUL, 0xBFD25E8CUL, 0xD0364140UL
     );
+#endif
     secp256k1_scalar r = max;
     secp256k1_scalar a = secp256k1_scalar_zero;
 
